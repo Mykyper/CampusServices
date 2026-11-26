@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CampusServices</title>
+<style>
+:root{--bg:#fff;--fg:#1a1a1a;--mut:#666;--bd:#d8d8d8;--ac:#1a5fb4;--ok:#1b7a3a;--ko:#b3261e;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#161616;--fg:#eee;--mut:#aaa;--bd:#383838;--ac:#6ea8ff;--ok:#5fd08a;--ko:#ff8a80;color-scheme:dark}}
+body{font:16px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--fg);max-width:860px;margin:0 auto;padding:16px}
+header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;border-bottom:1px solid var(--bd);padding-bottom:8px}
+h1{font-size:1.3rem;margin:0}h1 small{color:var(--mut);font-weight:400}
+h2{font-size:1.1rem;margin-top:24px}
+nav button,.b{border:1px solid var(--bd);background:none;color:var(--fg);padding:6px 12px;border-radius:6px;cursor:pointer;font:inherit}
+nav button.on,.b.p{background:var(--ac);color:#fff;border-color:var(--ac)}
+input,select{font:inherit;padding:6px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);color:var(--fg)}
+label{display:block;margin:8px 0 2px}
+.msg{margin-top:8px;font-weight:600}.ok{color:var(--ok)}.ko{color:var(--ko)}
+.box{border:1px solid var(--bd);border-radius:8px;padding:12px;margin-top:8px}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%}
+th,td{border-bottom:1px solid var(--bd);padding:6px 8px;text-align:left;vertical-align:top}
+.tag{padding:2px 8px;border-radius:10px;border:1px solid var(--bd);font-size:.85rem;white-space:nowrap}
+</style>
+</head>
+<body>
+<header>
+  <h1>CampusServices <small id="ver"></small></h1>
+  <nav><button id="tS" class="on">Étudiant</button> <button id="tA">Agent</button> <button class="b" id="rst">Réinitialiser les données</button></nav>
+</header>
+
+<section id="vS">
+  <h2>Déposer une demande d'attestation</h2>
+  <div class="box">
+    <label for="etu">Identifiant étudiant (fictif)</label>
+    <input id="etu" placeholder="MAT-001">
+    <label for="typ">Type</label>
+    <select id="typ"><option value="">— choisir —</option><option>Scolarité</option><option>Réussite</option></select>
+    <p><button class="b p" id="go">Envoyer la demande</button></p>
+    <div id="m1" class="msg" role="status"></div>
+  </div>
+  <h2>Suivre une demande</h2>
+  <div class="box">
+    <label for="num">Numéro de demande</label>
+    <input id="num" placeholder="D-104">
+    <button class="b" id="fnd">Consulter</button>
+    <div id="m2" class="msg" role="status"></div>
+  </div>
+</section>
+
+<section id="vA" hidden>
+  <h2>Demandes à traiter</h2>
+  <p><label for="flt" style="display:inline">Filtrer par état : </label>
+  <select id="flt"><option value="">Tous</option><option>Reçue</option><option>En traitement</option><option>Validée</option><option>Refusée</option></select></p>
+  <div id="m3" class="msg" role="status"></div>
+  <div class="tw"><table><thead><tr><th>Numéro</th><th>Type</th><th>État</th><th>Modifiée</th><th>Actions</th></tr></thead><tbody id="rows"></tbody></table></div>
+</section>
+
+<script>
+const V = "0.2";
+const KEY = "campusservices_v" + V;
+const TYPES = ["Scolarité", "Réussite"];
+const NEXT = { "Reçue": ["En traitement"], "En traitement": ["Validée", "Refusée"] };
+const SEED = [
+  { id: "D-101", etu: "MAT-101", type: "Scolarité", etat: "Reçue", maj: "2026-11-02 09:00", motif: "" },
+  { id: "D-102", etu: "MAT-102", type: "Réussite", etat: "Reçue", maj: "2026-11-02 09:05", motif: "" },
+  { id: "D-103", etu: "MAT-103", type: "Scolarité", etat: "Validée", maj: "2026-11-01 16:30", motif: "" }
+];
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const now = () => new Date().toLocaleString("sv-SE").slice(0, 16);
+let data = [];
+
+function save() { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {} }
+function load() {
+  try { data = JSON.parse(localStorage.getItem(KEY)); } catch (e) { data = null; }
+  if (!Array.isArray(data)) { data = JSON.parse(JSON.stringify(SEED)); save(); }
+}
+function say(sel, txt, ok) { const el = $(sel); el.textContent = txt; el.className = "msg " + (ok ? "ok" : "ko"); }
+function nextId() {
+  const n = data.reduce((m, d) => Math.max(m, parseInt(d.id.split("-")[1], 10) || 0), 0) + 1;
+  return "D-" + n;
+}
+
+function create(etu, type) {
+  etu = (etu || "").trim();
+  if (!etu) return { err: "L'identifiant étudiant est obligatoire." };
+  if (!TYPES.includes(type)) return { err: "Type invalide : choisissez « Scolarité » ou « Réussite »." };
+  const d = { id: nextId(), etu, type, etat: "Reçue", maj: now(), motif: "" };
+  data.push(d); save();
+  return { d };
+}
+function move(id, to, motif) {
+  const d = data.find(x => x.id === id);
+  if (!d) return "Demande introuvable.";
+  if (!(NEXT[d.etat] || []).includes(to)) return "Changement d'état interdit depuis « " + d.etat + " ».";
+  if (to === "Refusée" && !(motif || "").trim()) return "Un motif non vide est obligatoire pour refuser.";
+  d.etat = to; d.maj = now();
+  if (to === "Refusée") d.motif = motif.trim();
+  save();
+  return "";
+}
+
+function renderRows() {
+  const f = $("#flt").value;
+  const list = data.filter(d => !f || d.etat === f);
+  $("#rows").innerHTML = list.length ? list.map(d => {
+    let act = "—";
+    if (d.etat === "Reçue") act = `<button class="b" data-a="take" data-id="${d.id}">Prendre en charge</button>`;
+    if (d.etat === "En traitement") act = `<button class="b" data-a="ok" data-id="${d.id}">Valider</button> <input id="mo-${d.id}" placeholder="Motif du refus" aria-label="Motif du refus ${d.id}"> <button class="b" data-a="no" data-id="${d.id}">Refuser</button>`;
+    const mot = d.etat === "Refusée" && d.motif ? `<br><small>Motif : ${esc(d.motif)}</small>` : "";
+    return `<tr><td>${esc(d.id)}</td><td>${esc(d.type)}</td><td><span class="tag">${esc(d.etat)}</span>${mot}</td><td>${esc(d.maj)}</td><td>${act}</td></tr>`;
+  }).join("") : `<tr><td colspan="5">Aucune demande.</td></tr>`;
+}
+
+function show(v) {
+  $("#vS").hidden = v !== "S"; $("#vA").hidden = v !== "A";
+  $("#tS").className = v === "S" ? "on" : ""; $("#tA").className = v === "A" ? "on" : "";
+  if (v === "A") renderRows();
+}
+
+$("#ver").textContent = "v" + V;
+if (V < "0.2") $("#tA").hidden = true;
+load();
+
+$("#tS").onclick = () => show("S");
+$("#tA").onclick = () => show("A");
+$("#go").onclick = () => {
+  const r = create($("#etu").value, $("#typ").value);
+  if (r.err) return say("#m1", r.err, false);
+  say("#m1", `Demande enregistrée. Numéro : ${r.d.id} · État : ${r.d.etat}`, true);
+  $("#etu").value = ""; $("#typ").value = "";
+};
+$("#fnd").onclick = () => {
+  const id = $("#num").value.trim().toUpperCase();
+  const d = data.find(x => x.id.toUpperCase() === id);
+  if (!d) return say("#m2", "Demande introuvable.", false);
+  let t = `${d.id} · Type : ${d.type} · État : ${d.etat} · Dernière modification : ${d.maj}`;
+  if (V >= "0.2" && d.etat === "Refusée" && d.motif) t += ` · Motif du refus : ${d.motif}`;
+  say("#m2", t, true);
+};
+$("#flt").onchange = renderRows;
+$("#rows").onclick = e => {
+  const b = e.target.closest("button[data-a]"); if (!b) return;
+  const id = b.dataset.id, a = b.dataset.a;
+  const to = a === "take" ? "En traitement" : a === "ok" ? "Validée" : "Refusée";
+  const mo = a === "no" ? $("#mo-" + id).value : "";
+  const err = move(id, to, mo);
+  if (err) say("#m3", err, false); else say("#m3", `${id} : état « ${to} ».`, true);
+  renderRows();
+};
+$("#rst").onclick = () => {
+  if (!confirm("Réinitialiser les données avec le jeu de départ (D-101 à D-103) ?")) return;
+  data = JSON.parse(JSON.stringify(SEED)); save(); renderRows();
+  ["#m1", "#m2", "#m3"].forEach(s => { $(s).textContent = ""; });
+};
+</script>
+</body>
+</html>

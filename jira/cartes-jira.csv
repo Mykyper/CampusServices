@@ -1,0 +1,10 @@
+Summary,Issue Type,Description,Story Points,Labels,Sprint
+"US01 - Déposer une demande",Story,"En tant qu'étudiant, je veux déposer une demande d'attestation afin d'en recevoir le numéro. Critère: MAT-001 + Scolarité => numéro unique et état Reçue. Test: TA01",3,"etudiant;v0.1","Sprint 1"
+"US07 - Éviter une demande invalide",Story,"Empêcher l'enregistrement si l'identifiant est vide ou le type inconnu. Test: TA02",2,"etudiant;v0.1","Sprint 1"
+"US02 - Consulter le suivi",Story,"Rechercher par numéro: type, état, date de dernière modification; sinon 'Demande introuvable'. Test: TA03",2,"etudiant;v0.1","Sprint 1"
+"US03 - Consulter les demandes (agent)",Story,"Afficher numéro, type, état de chaque demande. Test: TA04",2,"agent;v0.2","Sprint 2"
+"US04 - Traiter une demande",Story,"Reçue -> En traitement -> Validée ou Refusée; aucun retour en arrière. Tests: TA04, TA05, TA08",5,"agent;v0.2","Sprint 2"
+"US05 - Documenter une décision",Story,"Date du changement conservée; motif obligatoire pour un refus. Test: TA05",3,"agent;v0.2","Sprint 2"
+"US09 - Voir le motif de refus au suivi",Story,"Issue de la revue 1. Refusée + motif 'Pièce manquante' visibles au suivi; cohérent sur une demande validée. Test: TA09",2,"etudiant;revue1;v0.2","Sprint 2"
+"US06 - Filtrer par état",Story,"Choisir un état et n'obtenir que les demandes correspondantes. Test: TA06",2,"agent;v0.2","Sprint 2"
+"US08 - Retrouver les demandes",Story,"Données conservées après rechargement (localStorage). Test: TA07",3,"agent;v0.2","Sprint 2"
